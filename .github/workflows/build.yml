@@ -1,0 +1,37 @@
+name: Build Android APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Unzip project
+        run: |
+          unzip -o stockbook-apk-builder.zip -d proj
+          ls -la proj/stockbook-apk
+      - name: Create Android project
+        working-directory: proj/stockbook-apk
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+      - name: Set app icon
+        working-directory: proj/stockbook-apk
+        run: bash set-icons.sh
+      - name: Accept Android licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+      - name: Build APK
+        working-directory: proj/stockbook-apk/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: StockBook-APK
+          path: proj/stockbook-apk/android/app/build/outputs/apk/debug/*.apk
